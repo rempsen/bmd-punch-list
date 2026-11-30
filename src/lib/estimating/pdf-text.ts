@@ -38,3 +38,28 @@ export async function pdfTextLines(data: ArrayBuffer): Promise<string[]> {
   }
   return out;
 }
+
+/** Draws the given pages (1-based) as JPEG images, base64 without the data: prefix. Browser only. */
+export async function pdfPageImages(data: ArrayBuffer, pageNumbers: number[], maxSide = 1800): Promise<Map<number, string>> {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import("pdfjs-dist/build/pdf.worker.min.mjs?url")).default;
+  const doc = await pdfjs.getDocument({ data }).promise;
+  const out = new Map<number, string>();
+  for (const n of pageNumbers) {
+    if (n < 1 || n > doc.numPages) continue;
+    const page = await doc.getPage(n);
+    const base = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(3, maxSide / Math.max(base.width, base.height)) });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) continue;
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport, canvas } as never).promise;
+    out.set(n, canvas.toDataURL("image/jpeg", 0.82).split(",")[1] ?? "");
+    page.cleanup();
+  }
+  return out;
+}

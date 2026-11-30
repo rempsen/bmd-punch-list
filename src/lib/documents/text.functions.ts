@@ -47,3 +47,20 @@ export const indexStoredFile = createServerFn({ method: "POST" })
     if (update.error) throw new Error(update.error.message);
     return indexStored(supabaseAdmin, data.target, row);
   });
+
+/** Reads one scanned page (a JPEG drawn by the browser) with the strongest Claude model; returns its text. */
+export const readScannedPage = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { documentId: string; page: number; jpeg: string }) => {
+    if (!d || !UUID.test(d.documentId ?? "") || !Number.isInteger(d.page) || d.page < 1) throw new Error("Invalid request");
+    if (typeof d.jpeg !== "string" || d.jpeg.length < 100 || d.jpeg.length > 6_000_000 || !/^[A-Za-z0-9+/=]+$/.test(d.jpeg)) throw new Error("Invalid page image");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    const { authorizeIndex } = await import("./index.server");
+    await authorizeIndex(context.supabase, "document", data.documentId);
+    const { askStrongModel } = await import("@/lib/ai/model.server");
+    const { OCR_SYSTEM } = await import("./ocr");
+    const r = await askStrongModel({ system: OCR_SYSTEM, prompt: `Page ${data.page}. Transcribe it.`, maxTokens: 4000, images: [{ mediaType: "image/jpeg", base64: data.jpeg }] });
+    return { text: r.text.slice(0, PAGE_CHARS) };
+  });
