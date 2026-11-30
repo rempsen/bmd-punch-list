@@ -7,6 +7,24 @@ import { AP_PATHS, parseWorkOrderPhotos, photoStoragePath, type ApPhoto } from "
  */
 
 const PHOTO_BUCKET = "deficiency-photos";
+
+/**
+ * A completion photo is also filed under the job's Documents → Photos, which copies it to the job's OneDrive folder
+ * (Dan, 30 Nov). Best effort: the photo is already on the visit either way.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function fileAsDocument(db: any, projectId: string, photo: ApPhoto, got: { bytes: Uint8Array; contentType: string }) {
+  const { BUCKET, storagePath } = await import("@/lib/documents/logic");
+  const ext = got.contentType.includes("png") ? "png" : got.contentType.includes("heic") ? "heic" : got.contentType.includes("webp") ? "webp" : "jpg";
+  const day = (photo.takenAt ?? new Date().toISOString()).slice(0, 10);
+  const fileName = `ArrivePing ${day} ${String(photo.id).replace(/[^\w-]+/g, "").slice(0, 40)}.${ext}`;
+  const id = crypto.randomUUID();
+  const path = storagePath(projectId, "photos", id, fileName);
+  const up = await db.storage.from(BUCKET).upload(path, got.bytes, { contentType: got.contentType, upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  const { error } = await db.from("project_documents").insert({ id, project_id: projectId, section: "photos", file_name: fileName, storage_path: path, size_bytes: got.bytes.length, mime: got.contentType, note: `ArrivePing completion photo${photo.caption ? `: ${photo.caption}` : ""}${photo.takenBy ? ` (${photo.takenBy})` : ""}`.slice(0, 500) });
+  if (error) throw new Error(error.message);
+}
 const DOWNLOAD_TIMEOUT_MS = 20_000;
 const MAX_PHOTO_BYTES = 20_000_000;
 
@@ -104,7 +122,10 @@ export async function importVisitPhotos(
     else if (error) {
       out.failed++;
       console.error(`ArrivePing photos: could not record photo ${photo.id}: ${error.message}`);
-    } else out.imported++;
+    } else {
+      out.imported++;
+      await fileAsDocument(db, visit.project_id, photo, got).catch((e: unknown) => console.error(`ArrivePing photos: could not file photo ${photo.id} to Documents: ${e instanceof Error ? e.message : String(e)}`));
+    }
   }
   if (out.imported) {
     const { error } = await db.from("install_visit_events").insert({
