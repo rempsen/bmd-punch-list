@@ -71,7 +71,7 @@ export function estimateLabourCostCents(item: EstimateLabour, quantity = num(ite
 }
 
 /**
- * The estimate's labour cost per one unit of the line's quantity (per SF, SY, LF…), in whole cents: the labour cost of
+ * The estimate's labour cost per one unit of the line's quantity (per SF, SY, LF…), in cents, kept exact: the labour cost of
  * the estimated quantity divided by it, so waste paid on gross is spread evenly; priced for one unit when the estimate
  * has no quantity. Null when the line has no labour component with a cost.
  */
@@ -79,8 +79,11 @@ export function estimateLabourUnitCents(item: EstimateLabour): number | null {
   const qty = num(item.quantity);
   const total = estimateLabourCostCents(item, qty > 0 ? qty : 1);
   if (total === null) return null;
-  return Math.round(total / (qty > 0 ? qty : 1));
+  return exactRate(total / (qty > 0 ? qty : 1));
 }
+
+/** Rates are kept exact (to a ten-thousandth of a cent), not rounded to whole cents: $5.50/SY is $0.611111/SF. Dan, 30 Nov. */
+export const exactRate = (cents: number) => Math.round(cents * 10000) / 10000;
 
 const RATE_UOMS = new Set(["SF", "SY", "LF", "EA", "carton", "roll", "pail", "hour", "LS"]);
 
@@ -91,7 +94,7 @@ function catalogueUnitCents(line: Pick<VisitLine, "cost_code" | "uom">, rates: L
   const from = (r.uom ?? "").trim() as Uom;
   const to = (line.uom ?? "").trim() as Uom;
   if (from === to || !RATE_UOMS.has(from) || !RATE_UOMS.has(to)) return { cents: r.unit_cost_cents, id: r.id };
-  if (from === "SY" && to === "SF") return { cents: Math.round(r.unit_cost_cents / 9), id: r.id };
+  if (from === "SY" && to === "SF") return { cents: exactRate(r.unit_cost_cents / 9), id: r.id };
   if (from === "SF" && to === "SY") return { cents: r.unit_cost_cents * 9, id: r.id };
   return null;
 }
@@ -127,7 +130,7 @@ export function valueLines(
     const { unit_labour_cost_cents: given, labour_rate_source: givenSource, labour_rate_id: givenId, clear_manual, ...rest } = l;
     if (ctx.canPrice && clear_manual) return { ...rest, ...valuationFor(l, ctx.items, ctx.rates) };
     if (ctx.canPrice && givenSource === "manual" && hasRate({ unit_labour_cost_cents: given ?? null }))
-      return { ...rest, unit_labour_cost_cents: Math.round(given!), labour_rate_source: "manual", labour_rate_id: null };
+      return { ...rest, unit_labour_cost_cents: exactRate(given!), labour_rate_source: "manual", labour_rate_id: null };
     const was = l.id ? savedById.get(l.id) : undefined;
     if (hasRate(was)) return { ...rest, unit_labour_cost_cents: was.unit_labour_cost_cents, labour_rate_source: was.labour_rate_source ?? null, labour_rate_id: was.labour_rate_id ?? null };
     void givenId;

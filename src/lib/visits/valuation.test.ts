@@ -40,12 +40,12 @@ describe("the estimate's labour per driver unit", () => {
   });
   test("converts SY labour onto an SF line with the estimate's arithmetic, and the whole-line cost agrees", () => {
     expect(estimateLabourCostCents(items[2]!)).toBe(55000); // 900 SF = 100 SY × $5.50
-    expect(estimateLabourUnitCents(items[2]!)).toBe(61); // $0.611/SF to whole cents
+    expect(estimateLabourUnitCents(items[2]!)).toBe(61.1111); // $5.50/SY is $0.611111/SF: kept exact (Dan, 30 Nov)
   });
   test("waste paid on gross and quantity per driver are spread over the unit", () => {
     const i: EstimateLabour = { estimate_line_id: "x", quantity: 100, uom: "SF", labour_components: [labour({ waste_pct: 10, on_gross: true }), labour({ unit_cost_cents: 200, qty_per_driver: 0.5, labour_rate_id: null })] };
     expect(estimateLabourCostCents(i)).toBe(12650 + 10000);
-    expect(estimateLabourUnitCents(i)).toBe(227);
+    expect(estimateLabourUnitCents(i)).toBe(226.5);
   });
   test("is null with no labour, with labour that has no cost, without pricing access, or when the units cannot be converted", () => {
     expect(estimateLabourUnitCents(items[3]!)).toBeNull();
@@ -198,6 +198,8 @@ describe("totals", () => {
     expect(lineValueCents({ quantity: 500, unit_labour_cost_cents: 115 })).toBe(57500);
     expect(lineValueCents({ quantity: "100", unit_labour_cost_cents: 550 })).toBe(55000);
     expect(lineValueCents({ quantity: 33, unit_labour_cost_cents: 61 })).toBe(2013);
+    // 900 SF of carpet at $5.50/SY is exactly $550.00, not 900 × $0.61 = $549.00
+    expect(lineValueCents({ quantity: 900, unit_labour_cost_cents: 61.1111 })).toBe(55000);
     expect(lineValueCents({ quantity: 500, unit_labour_cost_cents: null })).toBeNull();
   });
   test("installer pay adds the costed lines and counts the uncosted ones", () => {

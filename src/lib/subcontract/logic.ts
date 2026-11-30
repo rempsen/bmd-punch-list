@@ -61,7 +61,7 @@ export function rateFor(line: Pick<VisitLine, "cost_code" | "uom">, rates: Labou
 const storedRate = (l: Pick<VisitLine, "unit_labour_cost_cents">): number | null => {
   if (l.unit_labour_cost_cents === null || l.unit_labour_cost_cents === undefined) return null;
   const n = Number(l.unit_labour_cost_cents);
-  return Number.isFinite(n) && n >= 0 ? Math.round(n) : null;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n * 10000) / 10000 : null; // exact rates (Dan, 30 Nov)
 };
 
 /**
