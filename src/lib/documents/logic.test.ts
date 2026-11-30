@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { MAX_BYTES, SECTIONS, checkFile, formatBytes, groupVersions, guessSection, previewKind, safeFileName, storagePath, type DocRow } from "./logic";
 
 describe("sections", () => {
-  test("are the eight filing sections in order", () => {
-    expect(SECTIONS.map((s) => s.value)).toEqual(["plans", "specifications", "vendor", "quotes_sent", "contract", "photos", "estimates_imported", "other"]);
+  test("are the nine filing sections in order", () => {
+    expect(SECTIONS.map((s) => s.value)).toEqual(["plans", "specifications", "vendor", "quotes_sent", "contract", "bills", "photos", "estimates_imported", "other"]);
   });
 });
 

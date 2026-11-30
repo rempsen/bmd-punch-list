@@ -1,4 +1,4 @@
-export type DocSection = "plans" | "specifications" | "vendor" | "quotes_sent" | "contract" | "photos" | "estimates_imported" | "other";
+export type DocSection = "plans" | "specifications" | "vendor" | "quotes_sent" | "contract" | "bills" | "photos" | "estimates_imported" | "other";
 
 export const SECTIONS: { value: DocSection; label: string }[] = [
   { value: "plans", label: "Plans" },
@@ -6,6 +6,7 @@ export const SECTIONS: { value: DocSection; label: string }[] = [
   { value: "vendor", label: "Vendor quotes and data sheets" },
   { value: "quotes_sent", label: "Quotes sent" },
   { value: "contract", label: "Contract" },
+  { value: "bills", label: "Bills" },
   { value: "photos", label: "Photos" },
   { value: "estimates_imported", label: "Estimates (imported)" },
   { value: "other", label: "Other" },

@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/auth";
 import { billTotals, billingPosition, checkNewBill, releaseTotals, type BillKind } from "@/lib/billing/calc";
 import { useContractType, useBillPermission } from "@/lib/billing/data";
 import { renderBillPdf } from "@/lib/billing/pdf";
+import { fileBillPdf } from "@/lib/billing/file";
 import { useTaxSettings } from "@/lib/catalogue/data";
 import { dollars } from "@/lib/estimating/data";
 import { db, errText } from "@/lib/platform/db";
@@ -42,7 +43,7 @@ function FixedPriceBilling({ projectId }: { projectId: string }) {
     queryKey: ["bills", projectId],
     enabled: canSee,
     queryFn: async () => {
-      const { data, error: e } = await db.from("progress_bills").select("id,number,kind,period_note,lines,gross_cents,holdback_pct,holdback_cents,net_cents,gst_cents,total_cents,status,issued_at,created_at,bill_date,due_date,terms,client_notes,internal_notes,bill_type,gst_pct,qbo_invoice_id").eq("project_id", projectId).order("seq");
+      const { data, error: e } = await db.from("progress_bills").select("id,number,kind,period_note,lines,gross_cents,holdback_pct,holdback_cents,net_cents,gst_cents,total_cents,status,issued_at,created_at,bill_date,due_date,terms,client_notes,internal_notes,bill_type,gst_pct,qbo_invoice_id,document_id").eq("project_id", projectId).order("seq");
       if (e) throw e;
       return ((data ?? []) as Bill[]).map((b) => ({ ...b, holdback_pct: Number(b.holdback_pct) }));
     },
@@ -90,10 +91,16 @@ function FixedPriceBilling({ projectId }: { projectId: string }) {
   const gross = lines.reduce((s, l) => s + (Number.isFinite(toCents(l.amount)) ? Math.max(0, toCents(l.amount)) : 0), 0);
   const preview = kind === "holdback_release" ? releaseTotals(gross, tax.gst_pct) : billTotals(gross, holdbackPct, tax.gst_pct);
   const problem = kind ? (lines.some((l) => !l.description.trim() || !(toCents(l.amount) > 0)) ? "Give each line a description and an amount." : checkNewBill(pos, kind, gross)) : null;
-  const pdf = (b: Bill) => {
+  const pdfName = (b: Bill) => `${b.number} - ${project.name.replace(/[\\/:*?"<>|]+/g, " ")}.pdf`;
+  const pdfDoc = (b: Bill) => {
     // Billed to date as it stood when this bill was made.
     const upTo = bills.filter((x) => x.kind === "progress" && x.status !== "void" && x.created_at <= b.created_at).reduce((s, x) => s + x.gross_cents, 0);
-    renderBillPdf(b, { project: { name: project.name, number: project.project_number, address: project.address }, client: { name: project.client?.name ?? "", address: project.client?.billing_address ?? null }, gstPct: tax.gst_pct, position: { contractCents: pos.contractCents, billedCents: upTo } }).save(`${b.number} - ${project.name.replace(/[\\/:*?"<>|]+/g, " ")}.pdf`);
+    return renderBillPdf(b, { project: { name: project.name, number: project.project_number, address: project.address }, client: { name: project.client?.name ?? "", address: project.client?.billing_address ?? null }, gstPct: tax.gst_pct, position: { contractCents: pos.contractCents, billedCents: upTo } });
+  };
+  const pdf = (b: Bill) => pdfDoc(b).save(pdfName(b));
+  const filePdf = async (b: Bill) => {
+    await fileBillPdf(projectId, b.id, b.number, pdfDoc(b), pdfName(b));
+    void qc.invalidateQueries({ queryKey: ["bills", projectId] });
   };
 
   return (
@@ -216,6 +223,7 @@ function FixedPriceBilling({ projectId }: { projectId: string }) {
           canBill={canBill}
           busy={busy}
           onPdf={pdf}
+          onFile={filePdf}
           onChanged={refresh}
           onStatus={(b, to) => void run(() => db.rpc("set_progress_bill_status", { _id: b.id, _to: to }), to === "issued" ? `${b.number} issued.` : to === "void" ? `${b.number} voided.` : "Draft deleted.")}
         />

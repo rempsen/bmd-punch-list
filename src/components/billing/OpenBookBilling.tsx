@@ -9,6 +9,7 @@ import { releaseTotals } from "@/lib/billing/calc";
 import { addLabour, addMaterial, removeLabour, removeMaterial, saveOpenBookTerms, useApprovedHours, useJobDocuments, useMaterialVendors, useOpenBookEntries, useOpenBookTerms, useBillPermission, type ApprovedHours } from "@/lib/billing/data";
 import { buildOpenBookBill, checkLabourEntry, checkMaterialEntry, labourAmountCents, materialLine, openBookPosition, parseHours, toCents, type NamedRate, type Terms } from "@/lib/billing/openBook";
 import { billDate, renderBillPdf } from "@/lib/billing/pdf";
+import { fileBillPdf } from "@/lib/billing/file";
 import { useTaxSettings } from "@/lib/catalogue/data";
 import { dollars } from "@/lib/estimating/data";
 import { db, errText } from "@/lib/platform/db";
@@ -32,7 +33,7 @@ export function OpenBookBilling({ projectId }: { projectId: string }) {
     queryKey: ["bills", projectId, "open-book"],
     enabled: canSee,
     queryFn: async () => {
-      const { data, error: e } = await db.from("progress_bills").select("id,number,kind,period_note,lines,gross_cents,holdback_pct,holdback_cents,net_cents,gst_cents,total_cents,status,issued_at,created_at,open_book,bill_date,due_date,terms,client_notes,internal_notes,bill_type,gst_pct,qbo_invoice_id").eq("project_id", projectId).order("seq");
+      const { data, error: e } = await db.from("progress_bills").select("id,number,kind,period_note,lines,gross_cents,holdback_pct,holdback_cents,net_cents,gst_cents,total_cents,status,issued_at,created_at,open_book,bill_date,due_date,terms,client_notes,internal_notes,bill_type,gst_pct,qbo_invoice_id,document_id").eq("project_id", projectId).order("seq");
       if (e) throw e;
       return ((data ?? []) as Bill[]).map((b) => ({ ...b, holdback_pct: Number(b.holdback_pct) }));
     },
@@ -91,9 +92,16 @@ export function OpenBookBilling({ projectId }: { projectId: string }) {
   const draft = buildOpenBookBill(pickedLabour, pickedMaterials, terms, { holdbackPct: jobHoldbackPct, gstPct: tax.gst_pct });
   const allOpen = [...openLabour, ...openMaterials].map((e) => e.id);
 
-  const pdf = (b: Bill) => {
+  const pdfName = (b: Bill) => `${b.number} - ${project.name.replace(/[\\/:*?"<>|]+/g, " ")}.pdf`;
+  const pdfDoc = (b: Bill) => {
+    // Billed to date as it stood when this bill was made.
     const upTo = bills.filter((x) => x.kind === "progress" && x.status !== "void" && x.created_at <= b.created_at).reduce((s, x) => s + x.gross_cents, 0);
-    renderBillPdf(b, { project: { name: project.name, number: project.project_number, address: project.address }, client: { name: project.client?.name ?? "", address: project.client?.billing_address ?? null }, gstPct: tax.gst_pct, position: { contractCents: 0, billedCents: upTo } }).save(`${b.number} - ${project.name.replace(/[\\/:*?"<>|]+/g, " ")}.pdf`);
+    return renderBillPdf(b, { project: { name: project.name, number: project.project_number, address: project.address }, client: { name: project.client?.name ?? "", address: project.client?.billing_address ?? null }, gstPct: tax.gst_pct, position: { contractCents: 0, billedCents: upTo } });
+  };
+  const pdf = (b: Bill) => pdfDoc(b).save(pdfName(b));
+  const filePdf = async (b: Bill) => {
+    await fileBillPdf(projectId, b.id, b.number, pdfDoc(b), pdfName(b));
+    void qc.invalidateQueries({ queryKey: ["bills", projectId] });
   };
   const release = () => {
     const t = releaseTotals(pos.holdbackOwingCents, tax.gst_pct);
@@ -276,6 +284,7 @@ export function OpenBookBilling({ projectId }: { projectId: string }) {
           canBill={canBill}
           busy={busy}
           onPdf={pdf}
+          onFile={filePdf}
           onChanged={() => void qc.invalidateQueries({ queryKey: ["bills", projectId] })}
           onStatus={(b, to) => void run(() => db.rpc("set_progress_bill_status", { _id: b.id, _to: to }), to === "issued" ? `${b.number} issued.` : to === "void" ? `${b.number} voided. Its labour and invoices can be billed again.` : "Draft deleted. Its labour and invoices can be billed again.")}
         />
