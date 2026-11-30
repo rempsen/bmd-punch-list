@@ -63,6 +63,7 @@ import { Route as ApiPublicCalendarFileRouteImport } from './routes/api/public/c
 import { Route as ApiPublicCompanycamWebhookRouteImport } from './routes/api/public/companycam/webhook'
 import { Route as ApiPublicIntakePollRouteImport } from './routes/api/public/intake/poll'
 import { Route as ApiPublicOnedriveMirrorRouteImport } from './routes/api/public/onedrive/mirror'
+import { Route as ApiPublicSyncNightlyRouteImport } from './routes/api/public/sync/nightly'
 import { Route as ApiPublicSyncSendRouteImport } from './routes/api/public/sync/send'
 
 const IndexRoute = IndexRouteImport.update({
@@ -346,6 +347,11 @@ const ApiPublicOnedriveMirrorRoute = ApiPublicOnedriveMirrorRouteImport.update({
   path: '/api/public/onedrive/mirror',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicSyncNightlyRoute = ApiPublicSyncNightlyRouteImport.update({
+  id: '/api/public/sync/nightly',
+  path: '/api/public/sync/nightly',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicSyncSendRoute = ApiPublicSyncSendRouteImport.update({
   id: '/api/public/sync/send',
   path: '/api/public/sync/send',
@@ -406,6 +412,7 @@ export interface FileRoutesByFullPath {
   '/api/public/companycam/webhook': typeof ApiPublicCompanycamWebhookRoute
   '/api/public/intake/poll': typeof ApiPublicIntakePollRoute
   '/api/public/onedrive/mirror': typeof ApiPublicOnedriveMirrorRoute
+  '/api/public/sync/nightly': typeof ApiPublicSyncNightlyRoute
   '/api/public/sync/send': typeof ApiPublicSyncSendRoute
 }
 export interface FileRoutesByTo {
@@ -462,6 +469,7 @@ export interface FileRoutesByTo {
   '/api/public/companycam/webhook': typeof ApiPublicCompanycamWebhookRoute
   '/api/public/intake/poll': typeof ApiPublicIntakePollRoute
   '/api/public/onedrive/mirror': typeof ApiPublicOnedriveMirrorRoute
+  '/api/public/sync/nightly': typeof ApiPublicSyncNightlyRoute
   '/api/public/sync/send': typeof ApiPublicSyncSendRoute
 }
 export interface FileRoutesById {
@@ -520,6 +528,7 @@ export interface FileRoutesById {
   '/api/public/companycam/webhook': typeof ApiPublicCompanycamWebhookRoute
   '/api/public/intake/poll': typeof ApiPublicIntakePollRoute
   '/api/public/onedrive/mirror': typeof ApiPublicOnedriveMirrorRoute
+  '/api/public/sync/nightly': typeof ApiPublicSyncNightlyRoute
   '/api/public/sync/send': typeof ApiPublicSyncSendRoute
 }
 export interface FileRouteTypes {
@@ -578,6 +587,7 @@ export interface FileRouteTypes {
     | '/api/public/companycam/webhook'
     | '/api/public/intake/poll'
     | '/api/public/onedrive/mirror'
+    | '/api/public/sync/nightly'
     | '/api/public/sync/send'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/api/public/companycam/webhook'
     | '/api/public/intake/poll'
     | '/api/public/onedrive/mirror'
+    | '/api/public/sync/nightly'
     | '/api/public/sync/send'
   id:
     | '__root__'
@@ -691,6 +702,7 @@ export interface FileRouteTypes {
     | '/api/public/companycam/webhook'
     | '/api/public/intake/poll'
     | '/api/public/onedrive/mirror'
+    | '/api/public/sync/nightly'
     | '/api/public/sync/send'
   fileRoutesById: FileRoutesById
 }
@@ -711,6 +723,7 @@ export interface RootRouteChildren {
   ApiPublicCompanycamWebhookRoute: typeof ApiPublicCompanycamWebhookRoute
   ApiPublicIntakePollRoute: typeof ApiPublicIntakePollRoute
   ApiPublicOnedriveMirrorRoute: typeof ApiPublicOnedriveMirrorRoute
+  ApiPublicSyncNightlyRoute: typeof ApiPublicSyncNightlyRoute
   ApiPublicSyncSendRoute: typeof ApiPublicSyncSendRoute
 }
 
@@ -1094,6 +1107,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicOnedriveMirrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/sync/nightly': {
+      id: '/api/public/sync/nightly'
+      path: '/api/public/sync/nightly'
+      fullPath: '/api/public/sync/nightly'
+      preLoaderRoute: typeof ApiPublicSyncNightlyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/sync/send': {
       id: '/api/public/sync/send'
       path: '/api/public/sync/send'
@@ -1207,6 +1227,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCompanycamWebhookRoute: ApiPublicCompanycamWebhookRoute,
   ApiPublicIntakePollRoute: ApiPublicIntakePollRoute,
   ApiPublicOnedriveMirrorRoute: ApiPublicOnedriveMirrorRoute,
+  ApiPublicSyncNightlyRoute: ApiPublicSyncNightlyRoute,
   ApiPublicSyncSendRoute: ApiPublicSyncSendRoute,
 }
 export const routeTree = rootRouteImport
