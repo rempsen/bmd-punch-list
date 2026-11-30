@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { billMatchesOrder, nextStatus, orderFromWorkOrder, orderTotal, poNumber, qboCents, rateFor, subcontractPoLines, uncostedLines, type LabourRate, type VisitLine } from "./logic";
+import { billMatchesOrder, closedPurchaseOrder, nextStatus, orderFromWorkOrder, orderTotal, poNumber, qboCents, rateFor, subcontractPoLines, uncostedLines, type LabourRate, type VisitLine } from "./logic";
 
 const rates: LabourRate[] = [
   { id: "r1", name: "Install LVT", uom: "SF", unit_cost_cents: 125, cost_code: "01-26", active: true },
@@ -88,5 +88,15 @@ describe("QuickBooks", () => {
     expect(qboCents(undefined)).toBeNull();
     const out = subcontractPoLines([{ visit_line_id: "l1", description: "LVT-1", quantity: 500, uom: "SF", unit_cost_cents: 125, cost_code: "01-26", sort_order: 0 }], "acct9");
     expect(out[0]).toEqual({ DetailType: "AccountBasedExpenseLineDetail", Amount: 625, Description: "LVT-1 (500 SF)", AccountBasedExpenseLineDetail: { AccountRef: { value: "acct9" } } });
+  });
+});
+
+describe("closedPurchaseOrder", () => {
+  test("keeps the whole purchase order and marks it closed", () => {
+    const po = { Id: "55", SyncToken: "3", POStatus: "Open", DocNumber: "26-006-SUB-1", Line: [{ Amount: 10 }], MetaData: { CreateTime: "x" } };
+    expect(closedPurchaseOrder(po)).toEqual({ Id: "55", SyncToken: "3", POStatus: "Closed", DocNumber: "26-006-SUB-1", Line: [{ Amount: 10 }] });
+  });
+  test("an already closed purchase order needs no change", () => {
+    expect(closedPurchaseOrder({ Id: "55", SyncToken: "3", POStatus: "Closed" })).toBeNull();
   });
 });

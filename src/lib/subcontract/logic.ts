@@ -160,3 +160,13 @@ export function subcontractPoLines(lines: OrderLine[], accountId: string): Recor
     AccountBasedExpenseLineDetail: { AccountRef: { value: accountId } },
   }));
 }
+
+/**
+ * The full-update body that closes a QuickBooks purchase order: the order as QuickBooks holds it, with its status set to
+ * Closed. Null when it is already closed. QuickBooks keeps a closed purchase order (with its lines) for the record.
+ */
+export function closedPurchaseOrder(po: Record<string, unknown>): Record<string, unknown> | null {
+  if (po["POStatus"] === "Closed") return null;
+  const { MetaData: _meta, ...rest } = po;
+  return { ...rest, POStatus: "Closed" };
+}

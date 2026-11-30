@@ -55,7 +55,7 @@ export function SubcontractOrderChip({ projectId, visitId, technicianSupplierId,
       const r = await cancel({ data: { orderId: order.id } });
       if (!r.ok) return void toast.error(r.message);
       refresh();
-      toast.success(`Purchase order ${order.po_number} cancelled.`);
+      toast.success(order.qbo_po_id ? `Purchase order ${order.po_number} cancelled and closed in QuickBooks.` : `Purchase order ${order.po_number} cancelled.`);
     } finally {
       setBusy(false);
     }
@@ -74,7 +74,7 @@ export function SubcontractOrderChip({ projectId, visitId, technicianSupplierId,
             <DropdownMenuItem onSelect={() => setOpen(order.id)}>Open purchase order</DropdownMenuItem>
             {canEdit && (order.status === "draft" || order.status === "sent") && (
               <DropdownMenuItem className="text-destructive" onSelect={() => void drop()}>
-                Cancel purchase order
+                {order.qbo_po_id ? "Cancel (closes it in QuickBooks)" : "Cancel purchase order"}
               </DropdownMenuItem>
             )}
           </DropdownMenuContent>

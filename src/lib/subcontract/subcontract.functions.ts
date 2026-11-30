@@ -226,9 +226,25 @@ export const cancelSubcontractOrder = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<Result> => {
     const sb = asSb(context);
     if (!(await canManage(sb))) return { ok: false, message: "You don't have permission to cancel purchase orders." };
-    const { data: order } = await sb.from("subcontract_orders").select("id,status,po_number").eq("id", data.orderId).maybeSingle();
+    const { data: order } = await sb.from("subcontract_orders").select("id,status,po_number,qbo_po_id").eq("id", data.orderId).maybeSingle();
     if (!order) return { ok: false, message: "That purchase order could not be found." };
     if (order.status === "billed" || order.status === "paid") return { ok: false, message: `Purchase order ${order.po_number} has been billed; it can't be cancelled here.` };
+    // A purchase order already in QuickBooks is closed there first, so it stops showing as open against the vendor.
+    // If QuickBooks refuses, nothing changes here and the reason is shown.
+    if (order.qbo_po_id) {
+      try {
+        const { closedPurchaseOrder } = await import("./logic");
+        const { qbo, qboEnv, qboConnection } = await import("../qbo/qbo.server");
+        if (!qboEnv() || !(await qboConnection())) return { ok: false, message: `Purchase order ${order.po_number} is in QuickBooks, and QuickBooks is not connected, so it can't be closed there. Reconnect QuickBooks (Company settings → Integrations) and try again.` };
+        const q = qbo();
+        const auth = await q.getAccessToken();
+        const current = ((await q.get(`purchaseorder/${encodeURIComponent(order.qbo_po_id)}`, auth))["PurchaseOrder"] ?? {}) as Record<string, unknown>;
+        const body = closedPurchaseOrder(current);
+        if (body) await q.post("purchaseorder", body, auth);
+      } catch (e) {
+        return { ok: false, message: `QuickBooks would not close purchase order ${order.po_number}: ${e instanceof Error ? e.message : String(e)}` };
+      }
+    }
     const { error } = await sb.from("subcontract_orders").update({ status: "cancelled" }).eq("id", order.id);
     if (error) return { ok: false, message: error.message };
     return { ok: true };
