@@ -637,3 +637,129 @@ export const ccProjectPhotos = createServerFn({ method: "POST" })
       url: proj.companycam_project_url as string | null,
     };
   });
+
+/* ---------- First load: every CompanyCam project and customer, matched for review. Reads CompanyCam only. ---------- */
+
+type CcProjectRaw = {
+  id: string | number;
+  name: string;
+  project_url?: string;
+  photo_count?: number;
+  updated_at?: number | string;
+  status?: string;
+  address?: { street_address_1?: string | null; city?: string | null; state?: string | null; postal_code?: string | null };
+  primary_contact?: { name?: string | null; email?: string | null; phone_number?: string | null } | null;
+};
+type CcCustomerRaw = {
+  id: string | number;
+  name?: string | null;
+  email?: string | null;
+  phone_number?: string | null;
+  address?: { street_address_1?: string | null; city?: string | null; state?: string | null; postal_code?: string | null } | null;
+};
+const addrText = (a: CcProjectRaw["address"] | null | undefined) =>
+  [a?.street_address_1, a?.city, a?.state, a?.postal_code].filter((x) => x && String(x).trim()).join(", ");
+
+export const ccFirstLoadRead = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await need(context.supabase, "manage_settings");
+    const { cc } = await import("./companycam.server");
+    const { proposeJobs, proposeClients } = await import("./companycam/firstload");
+    const a = await admin();
+
+    const projects: CcProjectRaw[] = [];
+    for (let page = 1; page <= 50; page++) {
+      const list = await cc<CcProjectRaw[]>(`/projects?per_page=100&page=${page}`);
+      projects.push(...(list ?? []));
+      if (!list || list.length < 100) break;
+    }
+    // Customers are a newer part of CompanyCam's API; when it doesn't answer, each project's primary contact stands in.
+    let customers: CcCustomerRaw[] = [];
+    let customerNote: string | null = null;
+    try {
+      for (let page = 1; page <= 50; page++) {
+        const list = await cc<CcCustomerRaw[] | { data?: CcCustomerRaw[] }>(`/customers?per_page=100&page=${page}`);
+        const rows = Array.isArray(list) ? list : (list?.data ?? []);
+        customers.push(...rows);
+        if (rows.length < 100) break;
+      }
+    } catch {
+      customerNote = "CompanyCam did not list customers, so the projects' primary contacts are shown instead.";
+      const seen = new Set<string>();
+      customers = [];
+      for (const p of projects) {
+        const c = p.primary_contact;
+        if (!c?.name || seen.has(c.name.toLowerCase())) continue;
+        seen.add(c.name.toLowerCase());
+        customers.push({ id: `contact:${p.id}`, name: c.name, email: c.email ?? null, phone_number: c.phone_number ?? null, address: p.address ?? null });
+      }
+    }
+
+    const { data: jobs, error: je } = await a.from("projects").select("id,name,address,companycam_project_id").is("archived_at", null);
+    if (je) throw new Error(je.message);
+    const { data: clients, error: ce } = await a.from("clients").select("id,name,email");
+    if (ce) throw new Error(ce.message);
+
+    const updated = (v: number | string | undefined) => (typeof v === "number" ? new Date(v * 1000).toISOString() : (v ?? null));
+    return {
+      jobs: proposeJobs(
+        projects
+          .filter((p) => (p.status ?? "active") === "active")
+          .map((p) => ({ id: String(p.id), name: p.name, address: addrText(p.address), url: p.project_url ?? `https://app.companycam.com/projects/${p.id}`, photos: p.photo_count ?? 0, updatedAt: updated(p.updated_at) })),
+        (jobs ?? []) as never,
+      ),
+      clients: proposeClients(
+        customers.filter((c) => c.name?.trim()).map((c) => ({ id: String(c.id), name: c.name!.trim(), email: c.email ?? null, phone: c.phone_number ?? null, address: addrText(c.address) })),
+        (clients ?? []) as never,
+      ),
+      jobOptions: ((jobs ?? []) as { id: string; name: string; companycam_project_id: string | null }[]).filter((j) => !j.companycam_project_id).map((j) => ({ id: j.id, name: j.name })),
+      customerNote,
+    };
+  });
+
+export const ccFirstLoadApply = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { links: { ccProjectId: string; projectId: string; url?: string | null }[]; newClients: { name: string; email: string | null; phone: string | null; address: string }[] }) => {
+    const links = Array.isArray(d?.links) ? d.links.slice(0, 500) : [];
+    for (const l of links) if (!/^\d{1,20}$/.test(l.ccProjectId) || !uuid.test(l.projectId)) throw new Error("Invalid link");
+    const clip = (s: unknown, n: number) => (typeof s === "string" && s.trim() ? s.trim().slice(0, n) : null);
+    const newClients = (Array.isArray(d?.newClients) ? d.newClients.slice(0, 500) : [])
+      .map((c) => ({ name: clip(c.name, 200), email: clip(c.email, 200), phone: clip(c.phone, 60), address: clip(c.address, 400) }))
+      .filter((c): c is { name: string; email: string | null; phone: string | null; address: string | null } => !!c.name);
+    return { links, newClients };
+  })
+  .handler(async ({ context, data }) => {
+    await need(context.supabase, "manage_settings");
+    if (data.newClients.length) await need(context.supabase, "manage_projects");
+    const a = await admin();
+    const failed: string[] = [];
+    let linked = 0;
+    for (const l of data.links) {
+      const { data: rows } = await a.from("projects").select("id,name,companycam_project_id").or(`id.eq.${l.projectId},companycam_project_id.eq.${l.ccProjectId}`);
+      const job = (rows ?? []).find((r) => r.id === l.projectId);
+      const other = (rows ?? []).find((r) => r.id !== l.projectId);
+      if (!job) { failed.push("A job could not be found."); continue; }
+      if (job.companycam_project_id) { failed.push(`${job.name} is already linked to CompanyCam.`); continue; }
+      if (other) { failed.push(`That CompanyCam project is already linked to ${other.name}.`); continue; }
+      const { error } = await a
+        .from("projects")
+        .update({ companycam_project_id: l.ccProjectId, companycam_project_url: l.url ?? `https://app.companycam.com/projects/${l.ccProjectId}`, companycam_sync_enabled: true, companycam_last_sync_at: null })
+        .eq("id", l.projectId)
+        .is("companycam_project_id", null);
+      if (error) failed.push(`${job.name}: ${error.message}`);
+      else {
+        linked++;
+        await a.from("companycam_suggestions").update({ status: "done" }).eq("cc_project_id", l.ccProjectId).eq("kind", "new_project");
+      }
+    }
+    let added = 0;
+    for (const c of data.newClients) {
+      const { data: same } = await a.from("clients").select("id").ilike("name", c.name.replace(/[%_]/g, "\\$&")).limit(1);
+      if (same?.length) { failed.push(`${c.name} is already a client.`); continue; }
+      const { error } = await a.from("clients").insert({ name: c.name, email: c.email, phone: c.phone, billing_address: c.address, notes: "Added from CompanyCam" });
+      if (error) failed.push(`${c.name}: ${error.message}`);
+      else added++;
+    }
+    return { linked, added, failed };
+  });

@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Camera, CheckCircle2, ExternalLink, Link2, Plus, RefreshCw, Search, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
+import { FirstLoad } from "@/components/companycam/FirstLoad";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -72,12 +73,14 @@ function CompanyCamPage() {
               <TabsTrigger value="overview">Overview</TabsTrigger>
               <TabsTrigger value="inbox">Photo inbox</TabsTrigger>
               <TabsTrigger value="match">Match &amp; link</TabsTrigger>
+              <TabsTrigger value="first-load">First load</TabsTrigger>
               <TabsTrigger value="log">Sync log</TabsTrigger>
               <TabsTrigger value="settings">Settings</TabsTrigger>
             </TabsList>
             <TabsContent value="overview"><Overview st={st} /></TabsContent>
             <TabsContent value="inbox"><Inbox canAct /></TabsContent>
             <TabsContent value="match"><Match st={st} /></TabsContent>
+            <TabsContent value="first-load"><FirstLoad /></TabsContent>
             <TabsContent value="log"><SyncLog /></TabsContent>
             <TabsContent value="settings"><SettingsTab st={st} /></TabsContent>
           </Tabs>
