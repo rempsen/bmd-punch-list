@@ -708,6 +708,27 @@
       "when": 1795730006062,
       "tag": "0100_broadloom_square_yards",
       "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796066565759,
+      "tag": "0101_exact_labour_rates",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796066566759,
+      "tag": "0102_bills_filed",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1796066567759,
+      "tag": "0103_nightly_checks",
+      "breakpoints": true
     }
   ]
 }
