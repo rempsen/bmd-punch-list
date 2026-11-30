@@ -10,6 +10,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/auth";
 import { itemNo } from "@/lib/bmd";
 import { useSignedUrls } from "@/lib/photos";
+import { useProjectVisitPhotos } from "@/lib/visits/data";
 import { ccProjectPhotos } from "@/lib/companycam.functions";
 
 export const Route = createFileRoute("/_authenticated/photos")({
@@ -34,11 +35,12 @@ function PhotosPage() {
   const [view, setView] = useState<Viewing | null>(null);
   return (
     <div className="space-y-4">
-      <PageHeader title="Job photos" subtitle="CompanyCam photos and our own uploads, side by side." actions={<Button asChild className="h-11 px-5 text-base font-semibold shadow-md ring-2 ring-accent"><Link to="/companycam" search={{ tab: "inbox" }}><ScanSearch className="mr-2 h-5 w-5" />Review photos for deficiencies</Link></Button>} />
+      <PageHeader title="Job photos" subtitle="CompanyCam photos, our own uploads and install-visit photos from ArrivePing." actions={<Button asChild className="h-11 px-5 text-base font-semibold shadow-md ring-2 ring-accent"><Link to="/companycam" search={{ tab: "inbox" }}><ScanSearch className="mr-2 h-5 w-5" />Review photos for deficiencies</Link></Button>} />
       <div className="grid gap-4 lg:grid-cols-2">
         <OurPhotos projectId={projectId} onOpen={setView} />
         <CcPhotos projectId={projectId} onOpen={setView} />
       </div>
+      {projectId && <VisitPhotos projectId={projectId} onOpen={setView} />}
       <Dialog open={!!view} onOpenChange={(o) => !o && setView(null)}>
         <DialogContent className="max-w-4xl">
           <DialogHeader><DialogTitle>{view?.title}</DialogTitle></DialogHeader>
@@ -105,6 +107,32 @@ function OurPhotos({ projectId, onOpen }: { projectId: string | null; onOpen: (v
                 onClick={() => urls?.[p.storage_path] && onOpen({ src: urls[p.storage_path]!, title: `${label} · ${d.locations?.name ?? ""}`, sub: `${d.material} · ${d.issue_type} · ${fmt(p.taken_at)}`, link: { id: p.deficiency_id } })} />;
             })}
           </Grid>}
+    </Column>
+  );
+}
+
+/** Completion photos copied from ArrivePing work orders. Shown only once a visit has some. */
+function VisitPhotos({ projectId, onOpen }: { projectId: string; onOpen: (v: Viewing) => void }) {
+  const { data = [] } = useProjectVisitPhotos(projectId);
+  const newest = useMemo(() => [...data].sort((a, b) => (b.taken_at ?? "").localeCompare(a.taken_at ?? "")), [data]);
+  const paths = useMemo(() => newest.map((p) => p.storage_path), [newest]);
+  const { data: urls } = useSignedUrls(paths);
+  if (!newest.length) return null;
+  return (
+    <Column title="Install visits (ArrivePing)" count={`${newest.length} photo${newest.length === 1 ? "" : "s"}`}>
+      <Grid>
+        {newest.map((p) => {
+          const label = p.caption || "Visit photo";
+          return (
+            <Tile
+              key={p.id}
+              src={urls?.[p.storage_path]}
+              label={label}
+              onClick={() => urls?.[p.storage_path] && onOpen({ src: urls[p.storage_path]!, title: label, sub: [p.taken_by, fmt(p.taken_at)].filter(Boolean).join(" · ") })}
+            />
+          );
+        })}
+      </Grid>
     </Column>
   );
 }
