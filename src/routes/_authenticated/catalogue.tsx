@@ -7,6 +7,8 @@ import { useMemo, useRef, useState } from "react";
 import { Pencil, Plus, RefreshCw, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
+import { ExportSheetButton } from "@/components/ExportSheetButton";
+import { sheetRows } from "@/lib/export/table";
 import { AssemblyDialog } from "@/components/catalogue/AssemblyDialog";
 import { CostCell, CostCodeSelect, DeleteButton, F, MoneyInput, Unknown, UomSelect, selectCls } from "@/components/catalogue/fields";
 import { MaterialDialog } from "@/components/catalogue/MaterialDialog";
@@ -52,6 +54,8 @@ export const Route = createFileRoute("/_authenticated/catalogue")({
 
 const th = "px-4 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-muted-foreground";
 const td = "px-4 py-3 align-middle";
+/** Cents as dollars for a spreadsheet cell; labour rates may carry fractions of a cent. */
+const dollars = (cents: number) => Math.round(cents * 100) / 10000;
 
 function CataloguePage() {
   const { canAny } = useAuth();
@@ -146,8 +150,37 @@ function CataloguePage() {
               <label className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="checkbox" className="h-4 w-4" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Show inactive
               </label>
+              <div className="ml-auto flex flex-wrap gap-2">
+                <ExportSheetButton
+                  name="Materials"
+                  disabled={shown.length === 0}
+                  build={() =>
+                    sheetRows(
+                      [
+                        { header: "Material", value: (m: Material) => m.name },
+                        { header: "Manufacturer", value: (m) => m.manufacturer },
+                        { header: "Product line", value: (m) => m.product_line },
+                        { header: "Colour", value: (m) => m.colour },
+                        { header: "SKU", value: (m) => m.sku },
+                        { header: "Category", value: (m) => categoryLabel(m.category) },
+                        { header: "Supplier", value: (m) => (m.supplier_id ? supplierName(m.supplier_id) : "") },
+                        { header: "Cost ($)", value: (m) => (m.unit_cost_cents == null ? "Unknown" : dollars(m.unit_cost_cents)) },
+                        { header: "Per", value: (m) => m.cost_uom },
+                        { header: "PST", value: (m) => (m.pst_applies ? "Plus PST" : "Included") },
+                        { header: "Bought by", value: (m) => m.purchase_uom },
+                        { header: "Coverage per unit", value: (m) => m.coverage_per_purchase_unit },
+                        { header: "Waste %", value: (m) => m.default_waste_pct },
+                        { header: "Cost code", value: (m) => m.cost_code },
+                        { header: "Unit confirmed", value: (m) => (m.uom_confirmed ? "Yes" : "No") },
+                        { header: "Active", value: (m) => (m.active ? "Yes" : "No") },
+                        { header: "Price date", value: (m) => m.price_date },
+                      ],
+                      shown,
+                    )
+                  }
+                />
               {canEdit && (
-                <div className="ml-auto flex gap-2">
+                <>
                   <Button variant="outline" className="h-11" disabled={pulling} onClick={() => void pullQuickBooks()}>
                     <RefreshCw className={`mr-2 h-4 w-4 ${pulling ? "animate-spin" : ""}`} aria-hidden /> {pulling ? "Reading QuickBooks…" : "Pull from QuickBooks"}
                   </Button>
@@ -157,8 +190,9 @@ function CataloguePage() {
                   <Button className="h-11" onClick={() => setMaterial("new")}>
                     <Plus className="mr-2 h-4 w-4" /> New material
                   </Button>
-                </div>
+                </>
               )}
+              </div>
             </div>
             {shown.length === 0 ? (
               <p className="rounded-lg border border-dashed border-border bg-card p-8 text-center text-sm text-muted-foreground">
@@ -217,14 +251,32 @@ function CataloguePage() {
           </TabsContent>
 
           <TabsContent value="labour" className="space-y-3">
-            {canEdit && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">Type a cost in the table and press Enter to save it. Use Edit to change the name, unit or cost code, or to delete.</p>
-                <Button className="h-11" onClick={() => setRate("new")}>
-                  <Plus className="mr-2 h-4 w-4" /> New labour rate
-                </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm text-muted-foreground">{canEdit ? "Type a cost in the table and press Enter to save it. Use Edit to change the name, unit or cost code, or to delete." : ""}</p>
+              <div className="flex gap-2">
+                <ExportSheetButton
+                  name="Labour rates"
+                  disabled={labour.length === 0}
+                  build={() =>
+                    sheetRows(
+                      [
+                        { header: "Labour", value: (l: LabourRate) => l.name },
+                        { header: "Cost ($)", value: (l) => (l.unit_cost_cents == null ? "Unknown" : dollars(l.unit_cost_cents)) },
+                        { header: "Per", value: (l) => l.uom },
+                        { header: "Cost code", value: (l) => l.cost_code },
+                        { header: "Active", value: (l) => (l.active ? "Yes" : "No") },
+                      ],
+                      labour,
+                    )
+                  }
+                />
+                {canEdit && (
+                  <Button className="h-11" onClick={() => setRate("new")}>
+                    <Plus className="mr-2 h-4 w-4" /> New labour rate
+                  </Button>
+                )}
               </div>
-            )}
+            </div>
             <div className="overflow-x-auto rounded-lg border border-border bg-card">
               <table className="w-full min-w-[560px] text-sm">
                 <thead className="border-b border-border bg-muted/50">

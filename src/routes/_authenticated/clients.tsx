@@ -23,6 +23,8 @@ import {
 import { parseQboCustomers, planClientImport, type ParsedClient } from "@/lib/clients/import";
 import { qboImportClients, qboPullCustomers, qboStatus } from "@/lib/qbo/qbo.functions";
 import { QboCustomerSync } from "@/components/clients/QboCustomerSync";
+import { ExportSheetButton } from "@/components/ExportSheetButton";
+import { sheetRows, type Column } from "@/lib/export/table";
 
 export const Route = createFileRoute("/_authenticated/clients")({
   head: () => ({ meta: [{ title: "Clients — BMD Projects" }] }),
@@ -30,6 +32,16 @@ export const Route = createFileRoute("/_authenticated/clients")({
 });
 
 const errText = (e: unknown) => (e instanceof Error ? e.message : String((e as { message?: string })?.message ?? e));
+
+const CLIENT_SHEET: Column<Client>[] = [
+  { header: "Client", value: (c) => c.name },
+  { header: "Email", value: (c) => c.email },
+  { header: "Phone", value: (c) => c.phone },
+  { header: "Billing address", value: (c) => c.billing_address },
+  { header: "In QuickBooks", value: (c) => (c.qbo_customer_id ? "Yes" : "No") },
+  { header: "Active", value: (c) => (c.active ? "Yes" : "No") },
+  { header: "Notes", value: (c) => c.notes },
+];
 
 function ClientsPage() {
   const { canAny } = useAuth();
@@ -57,19 +69,22 @@ function ClientsPage() {
         title="Clients"
         subtitle={`${clients.length} ${clients.length === 1 ? "client" : "clients"}`}
         actions={
-          canEdit ? (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => setSyncOpen(true)}>
-                Compare with QuickBooks
-              </Button>
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload className="mr-2 h-4 w-4" /> Import from QuickBooks
-              </Button>
-              <Button onClick={() => setEditing("new")}>
-                <Plus className="mr-2 h-4 w-4" /> New client
-              </Button>
-            </div>
-          ) : undefined
+          <div className="flex flex-wrap gap-2">
+            <ExportSheetButton name="Clients" disabled={shown.length === 0} build={() => sheetRows(CLIENT_SHEET, shown)} />
+            {canEdit && (
+              <>
+                <Button variant="outline" onClick={() => setSyncOpen(true)}>
+                  Compare with QuickBooks
+                </Button>
+                <Button variant="outline" onClick={() => setImportOpen(true)}>
+                  <Upload className="mr-2 h-4 w-4" /> Import from QuickBooks
+                </Button>
+                <Button onClick={() => setEditing("new")}>
+                  <Plus className="mr-2 h-4 w-4" /> New client
+                </Button>
+              </>
+            )}
+          </div>
         }
       />
       {syncOpen && <QboCustomerSync onClose={() => setSyncOpen(false)} />}

@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { Plus, Search, UserRound } from "lucide-react";
+import { ExportSheetButton } from "@/components/ExportSheetButton";
 import { Button } from "@/components/ui/button";
+import { sheetRows } from "@/lib/export/table";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/lib/auth";
@@ -45,9 +47,30 @@ export function UsersAdmin() {
             {counts["deactivated"] ? ` · ${counts["deactivated"]} deactivated` : ""}. Each person has a level and the jobs they can open.
           </p>
         </div>
-        <Button className="h-11" onClick={() => setAdding(true)}>
-          <Plus className="mr-2 h-4 w-4" aria-hidden /> Add user
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <ExportSheetButton
+            name="Users"
+            disabled={shown.length === 0}
+            build={() =>
+              sheetRows(
+                [
+                  { header: "Name", value: (u: AdminUser) => u.full_name },
+                  { header: "Email", value: (u) => u.email },
+                  { header: "Company", value: (u) => u.company },
+                  { header: "Level", value: (u) => roleLabel(u.level) },
+                  { header: "Jobs", value: (u) => jobText(u) },
+                  { header: "Status", value: (u) => STATUS[userStatus(u)].label },
+                  { header: "Last signed in", value: (u) => (u.kind === "invite" ? "" : (u.last_sign_in_at?.slice(0, 10) ?? "Never")) },
+                  { header: "Added", value: (u) => u.created_at.slice(0, 10) },
+                ],
+                shown,
+              )
+            }
+          />
+          <Button className="h-11" onClick={() => setAdding(true)}>
+            <Plus className="mr-2 h-4 w-4" aria-hidden /> Add user
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap gap-2 border-b border-border p-4">

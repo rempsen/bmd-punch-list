@@ -5,7 +5,9 @@ import { ChevronDown, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/AppShell";
 import { TechnicianVisits } from "@/components/scheduling/TechnicianVisits";
+import { ExportSheetButton } from "@/components/ExportSheetButton";
 import { Button } from "@/components/ui/button";
+import { sheetRows } from "@/lib/export/table";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
 import { errText } from "@/lib/platform/db";
@@ -101,11 +103,28 @@ function Technicians() {
         title="Crews and Subcontractors"
         subtitle="Every crew a visit can be assigned to: BMD staff who go to site, and the Labour vendors under Suppliers & subcontractors"
         actions={
-          canAdd && (
-            <Button className="h-11" onClick={() => setAdding((a) => !a)}>
-              <Plus className="mr-2 h-4 w-4" /> Add subcontractor
-            </Button>
-          )
+          <div className="flex flex-wrap gap-2">
+            <ExportSheetButton
+              name="Crews"
+              disabled={all.length === 0}
+              build={() =>
+                sheetRows(
+                  [
+                    { header: "Crew", value: (t: Technician) => t.name },
+                    { header: "Kind", value: (t) => (t.source === "bmd" ? "BMD staff" : t.source === "supplier" ? (t.both ? "Subcontractor (labour and materials)" : "Subcontractor (labour)") : "Seen in ArrivePing") },
+                    { header: "Contact", value: (t) => t.detail },
+                    { header: "Visits this month", value: (t) => counts.get(t.id) ?? 0 },
+                  ],
+                  [...staff, ...subs, ...seen],
+                )
+              }
+            />
+            {canAdd && (
+              <Button className="h-11" onClick={() => setAdding((a) => !a)}>
+                <Plus className="mr-2 h-4 w-4" /> Add subcontractor
+              </Button>
+            )}
+          </div>
         }
       />
       <div className="space-y-4 p-4 md:p-6">

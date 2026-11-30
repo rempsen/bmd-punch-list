@@ -4,6 +4,7 @@ import { Download, Plus } from "lucide-react";
 import { PageHeader } from "@/components/AppShell";
 import { MoveStageDialog } from "@/components/projects/MoveStageDialog";
 import { ProjectsTable } from "@/components/projects/ProjectsTable";
+import { ExportSheetButton } from "@/components/ExportSheetButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/lib/auth";
@@ -81,6 +82,7 @@ function ProjectsPage() {
             <Button variant="outline" onClick={exportCsv} disabled={shown.length === 0}>
               <Download className="mr-2 h-4 w-4" /> Export CSV
             </Button>
+            <ExportSheetButton name="Projects" disabled={shown.length === 0} build={() => jobsExportRows(sortProjects(shown, prefs.key, prefs.dir), staff, qboLinked ?? new Set())} />
             {canEdit && (
               <Button asChild>
                 <Link to="/projects/new">
