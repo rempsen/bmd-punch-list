@@ -39,13 +39,40 @@ export type ClientProposal = CcCustomerLite & {
 
 export const SUGGEST_AT = 60;
 
+// Words that say nothing about which job it is: the city and province, street types, and Canadian postal codes.
+const NOISE = new Set([
+  "mb",
+  "manitoba",
+  "winnipeg",
+  "ca",
+  "canada",
+  "st",
+  "street",
+  "ave",
+  "avenue",
+  "blvd",
+  "boulevard",
+  "rd",
+  "road",
+  "dr",
+  "drive",
+  "cres",
+  "crescent",
+  "pl",
+  "place",
+  "way",
+  "hwy",
+  "unit",
+  "suite",
+]);
 const words = (s: string | null | undefined) =>
   new Set(
     (s ?? "")
       .toLowerCase()
+      .replace(/\b[a-z]\d[a-z]\s?\d[a-z]\d\b/g, " ")
       .replace(/[^a-z0-9 ]/g, " ")
       .split(/\s+/)
-      .filter((w) => w.length > 1 && !["mb", "manitoba", "winnipeg", "ca", "canada"].includes(w)),
+      .filter((w) => w.length > 1 && !NOISE.has(w)),
   );
 function jaccard(a: string | null | undefined, b: string | null | undefined) {
   const A = words(a);
@@ -56,13 +83,21 @@ function jaccard(a: string | null | undefined, b: string | null | undefined) {
   return n / (A.size + B.size - n);
 }
 
+/** The better of a name match and an address match (the job's name often is its address). `tie` breaks equal scores. */
+function match(job: Pick<JobLite, "name" | "address">, p: Pick<CcProjectLite, "name" | "address">) {
+  const name = jaccard(job.name, p.name);
+  const addr = Math.max(
+    jaccard(job.address, p.address),
+    jaccard(job.name, p.address),
+    jaccard(job.address, p.name),
+  );
+  return { score: Math.round(Math.max(name, addr) * 100), tie: name + addr };
+}
 export function jobScore(
   job: Pick<JobLite, "name" | "address">,
   p: Pick<CcProjectLite, "name" | "address">,
 ): number {
-  const name = Math.max(jaccard(job.name, p.name), 0.9 * jaccard(job.name, p.address));
-  const addr = Math.max(jaccard(job.address, p.address), 0.9 * jaccard(job.address, p.name));
-  return Math.round((name * 0.6 + addr * 0.4) * 100);
+  return match(job, p).score;
 }
 
 export function proposeJobs(projects: CcProjectLite[], jobs: JobLite[]): JobProposal[] {
@@ -71,15 +106,15 @@ export function proposeJobs(projects: CcProjectLite[], jobs: JobLite[]): JobProp
   );
   const free = jobs.filter((j) => !j.companycam_project_id);
   // Best pairs first; each job and each CompanyCam project is used once.
-  const pairs: { p: string; j: JobLite; s: number }[] = [];
+  const pairs: { p: string; j: JobLite; s: number; tie: number }[] = [];
   for (const p of projects) {
     if (linked.has(p.id)) continue;
     for (const j of free) {
-      const s = jobScore(j, p);
-      if (s >= SUGGEST_AT) pairs.push({ p: p.id, j, s });
+      const m = match(j, p);
+      if (m.score >= SUGGEST_AT) pairs.push({ p: p.id, j, s: m.score, tie: m.tie });
     }
   }
-  pairs.sort((a, b) => b.s - a.s);
+  pairs.sort((a, b) => b.s - a.s || b.tie - a.tie);
   const usedJob = new Set<string>();
   const chosen = new Map<string, { id: string; name: string; score: number }>();
   for (const x of pairs) {

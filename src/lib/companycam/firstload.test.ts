@@ -37,6 +37,20 @@ describe("proposeJobs", () => {
     const [r] = proposeJobs([{ id: "9", name: "Test Take Off copy", address: "" }], jobs);
     expect(r?.suggest).toBeNull();
   });
+  test("the same street address is enough, whatever the project is called", () => {
+    const [r] = proposeJobs(
+      [{ id: "3", name: "David Nemy", address: "322 Edgeland Blvd, Winnipeg, MB, R3P 0A1" }],
+      [
+        {
+          id: "j9",
+          name: "322 Edgeland",
+          address: "322 Edgeland, Winnipeg, MB",
+          companycam_project_id: null,
+        },
+      ],
+    );
+    expect(r?.suggest?.id).toBe("j9");
+  });
   test("a weak match suggests nothing", () => {
     const [r] = proposeJobs(
       [{ id: "2", name: "321 McDermot Towers", address: "321 McDermot Ave" }],
